@@ -1,0 +1,129 @@
+---
+title: stash decrypt
+description: "Reference for the `stash decrypt` commands."
+type: reference
+components: [cli]
+verifiedAgainst:
+  cli: "1.3.0"
+---
+
+{/* GENERATED — do not edit. Produced by scripts/generate-cli-docs.ts from the committed `stash manifest --json` fixture (v1.3.0). To describe a newer release: bump CLI_VERSION_PIN in that script, run `bun run generate-docs:cli:refresh`, and commit the result. */}
+
+<Callout type="info">
+Generated from **`stash` v1.3.0**, via that release's own `manifest --json`. Run `npx stash@1.3.0 --help` to see the live command surface.
+</Callout>
+
+The `stash decrypt` command group.
+
+### `decrypt status`
+
+Show per-column reverse-migration status (phase, progress, undecryptable)
+
+```bash
+npx stash decrypt status
+```
+
+### `decrypt plan`
+
+Step one of moving encrypted columns back to plaintext. With no flags,
+lists every EQL v3 column in the current schema, the plaintext twin it
+would reverse into (type mapped back from its EQL domain), and the next
+command to run. With --table, produces the change that adds the twins:
+Drizzle schema lines for drizzle-kit generate, or a reviewed SQL
+migration elsewhere. Twins are added nullable; nothing is applied.
+
+```bash
+npx stash decrypt plan [flags]
+```
+
+#### stash decrypt plan flags
+
+| Flag | Description |
+| --- | --- |
+| `--table <name>` | Generate for this table (omit for the overview). |
+| `--column <name>` | One encrypted column on --table (default: every EQL v3 column on it). |
+| `--plaintext-column <name>` | The plaintext twin. Default: the pairing the reverse migration in progress recorded, else the original name from .cipherstash/migrations.json, else the column name without its '_encrypted' suffix, else '\<column>_plaintext'. |
+| `--migrations-dir <path>` | Directory to write the migration into (non-Drizzle projects). |
+| `--dry-run` | Show what would happen without making changes. |
+
+
+#### stash decrypt plan examples
+
+```bash
+npx stash decrypt plan
+npx stash decrypt plan --table users
+npx stash decrypt plan --table users --column email_encrypted --dry-run
+```
+
+### `decrypt backfill`
+
+The reverse of `encrypt backfill`, on the same engine: chunked,
+resumable, idempotent, one bulkDecrypt (one ZeroKMS request) per chunk.
+Values that cannot be decrypted with these credentials, typically ones
+bound to an end-user lock context, are skipped, counted, left NULL and
+reported; `decrypt drop` refuses while any remain.
+
+It refuses a plaintext column that a forward encryption started from
+and never dropped: finish or abandon that migration first. The first
+run also refuses a plaintext column that already holds values: the
+backfill only fills NULLs, so stale values would survive. Pass --force
+to overwrite them from the ciphertext, or --confirm-plaintext-current
+to keep them. A forced pass, once started, is owed: every later run is
+forced until one completes, and the waiver is refused while it is owed.
+`decrypt status` flags a column that owes one (forced-pass-owed).
+Keep writing both columns until the drop is applied.
+
+```bash
+npx stash decrypt backfill [flags]
+```
+
+#### stash decrypt backfill flags
+
+| Flag | Description |
+| --- | --- |
+| `--table <name>` | Target table. |
+| `--column <name>` | The encrypted (EQL v3) column to decrypt. |
+| `--plaintext-column <name>` | The plaintext twin. Default: the pairing the reverse migration in progress recorded, else the original name from .cipherstash/migrations.json, else the column name without its '_encrypted' suffix, else '\<column>_plaintext'. |
+| `--pk-column <name>` | Primary-key column used to page through rows. |
+| `--chunk-size <n>` | Rows decrypted per batch — one ZeroKMS request each. A whole number from 1 to 32767. (default: `500`) |
+| `--confirm-dual-writes-deployed` | Assert the app writes both the encrypted and plaintext columns (safety gate). |
+| `--force` | Re-decrypt rows whose plaintext is already set and overwrite it. Safe only while dual-writes are live. |
+| `--confirm-plaintext-current` | Keep the values a plaintext column already holds, asserting they are current. Refused while a started forced pass is owed. |
+| `--continue-on-undecryptable` | Carry on when the first batch decrypts nothing, recording those rows as skipped. |
+
+
+#### stash decrypt backfill examples
+
+```bash
+npx stash decrypt backfill --table users --column email_encrypted
+npx stash decrypt backfill --table users --column email_encrypted --plaintext-column email
+```
+
+### `decrypt drop`
+
+Runs from the `decrypted` phase. Verifies live coverage (no row with
+ciphertext set and plaintext NULL), then writes a migration that
+re-checks coverage at apply time, drops the indexes built on the
+column's EQL terms, and drops the column. Not applied for you.
+
+```bash
+npx stash decrypt drop [flags]
+```
+
+#### stash decrypt drop flags
+
+| Flag | Description |
+| --- | --- |
+| `--table <name>` | Target table. |
+| `--column <name>` | The encrypted (EQL v3) column to drop. |
+| `--plaintext-column <name>` | The plaintext twin. Default: the pairing the reverse migration in progress recorded, else the original name from .cipherstash/migrations.json, else the column name without its '_encrypted' suffix, else '\<column>_plaintext'. |
+| `--migrations-dir <path>` | Directory to write the drop migration into (Drizzle projects: drizzle.config.ts `out` wins; this is the fallback). |
+| `--uninstall-eql` | Also uninstall EQL v3 (its schemas and public.eql_v3_* domains) in the same migration — only when this is the last EQL v3 column in the database (re-checked at apply time). |
+
+
+#### stash decrypt drop examples
+
+```bash
+npx stash decrypt drop --table users --column email_encrypted
+npx stash decrypt drop --table users --column email_encrypted --uninstall-eql
+```

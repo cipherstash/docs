@@ -21,6 +21,8 @@
     "schema",
     "---Encrypt---",
     "encrypt",
+    "---Decrypt---",
+    "decrypt",
     "---Deployment---",
     "env"
   ]
