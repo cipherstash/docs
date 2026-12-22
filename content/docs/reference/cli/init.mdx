@@ -4,13 +4,13 @@ description: "Initialize CipherStash for your project"
 type: reference
 components: [cli]
 verifiedAgainst:
-  cli: "1.1.1"
+  cli: "1.3.0"
 ---
 
-{/* GENERATED — do not edit. Produced by scripts/generate-cli-docs.ts from the committed `stash manifest --json` fixture (v1.1.1). To describe a newer release: bump CLI_VERSION_PIN in that script, run `bun run generate-docs:cli:refresh`, and commit the result. */}
+{/* GENERATED — do not edit. Produced by scripts/generate-cli-docs.ts from the committed `stash manifest --json` fixture (v1.3.0). To describe a newer release: bump CLI_VERSION_PIN in that script, run `bun run generate-docs:cli:refresh`, and commit the result. */}
 
 <Callout type="info">
-Generated from **`stash` v1.1.1**, via that release's own `manifest --json`. Run `npx stash@1.1.1 --help` to see the live command surface.
+Generated from **`stash` v1.3.0**, via that release's own `manifest --json`. Run `npx stash@1.3.0 --help` to see the live command surface.
 </Callout>
 
 Set up CipherStash end-to-end: authenticate, introspect your database,
@@ -28,7 +28,7 @@ npx stash init [flags]
 | --- | --- |
 | `--supabase` | Use Supabase-specific setup flow. |
 | `--drizzle` | Use Drizzle-specific setup flow. |
-| `--prisma` | Use Prisma Next-specific setup flow (EQL bundle installed via prisma-next migrate). |
+| `--prisma` | Use Prisma 8-specific setup flow (EQL bundle installed via prisma db migrate). |
 | `--region <slug>` | Region to authenticate against (e.g. us-east-1). Skips the interactive region picker. Required for non-interactive init when not already logged in. (env: `STASH_REGION`) |
 | `--target <name>` | Which agent to install the bundled skills for: claude-code (.claude/skills) or codex (.codex/skills). Skips agent detection. Unlike `plan --target` and `impl --target`, this selects the skills destination only — init performs no handoff. agents-md, lovable and wizard install no skill directories (those handoffs inline the skills instead), so passing one here installs nothing. |
 

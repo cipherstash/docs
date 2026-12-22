@@ -1,6 +1,6 @@
 {
   "name": "stash",
-  "version": "1.1.1",
+  "version": "1.3.0",
   "groups": [
     {
       "title": "Setup & workflow",
@@ -27,7 +27,7 @@
             },
             {
               "name": "--prisma",
-              "description": "Use Prisma Next-specific setup flow (EQL bundle installed via prisma-next migrate)."
+              "description": "Use Prisma 8-specific setup flow (EQL bundle installed via prisma db migrate)."
             },
             {
               "name": "--region",
@@ -268,7 +268,7 @@
         },
         {
           "name": "eql migration",
-          "summary": "Generate an EQL v3 install migration (Drizzle, or supabase/migrations/; Prisma Next installs EQL through its own migrations)",
+          "summary": "Generate an EQL v3 install migration (Drizzle, or supabase/migrations/; Prisma 8 installs EQL through its own migrations)",
           "long": "Migration-first is the preferred way to install EQL: it lands in your\nmigration history and ships to every environment through the same\nmigrate step as the rest of your schema. On Supabase it is the only\ndurable way — `supabase db reset` replays the migrations directory, so\na direct `eql install` is wiped by the next reset.",
           "examples": [
             "eql migration --drizzle",
@@ -283,7 +283,7 @@
             },
             {
               "name": "--prisma",
-              "description": "Not needed: Prisma Next installs EQL through its own migration framework — run `prisma-next migrate` instead."
+              "description": "Not needed: Prisma 8 installs EQL through its own migration framework — run `prisma db migrate` instead."
             },
             {
               "name": "--supabase",
@@ -514,7 +514,140 @@
             {
               "name": "--migrations-dir",
               "value": "<path>",
-              "description": "Directory to write the drop migration into."
+              "description": "Directory to write the drop migration into (Drizzle projects: drizzle.config.ts `out` wins; this is the fallback)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Decrypt",
+      "commands": [
+        {
+          "name": "decrypt status",
+          "summary": "Show per-column reverse-migration status (phase, progress, undecryptable)"
+        },
+        {
+          "name": "decrypt plan",
+          "summary": "Plan (or generate) the plaintext twins for encrypted columns",
+          "long": "Step one of moving encrypted columns back to plaintext. With no flags,\nlists every EQL v3 column in the current schema, the plaintext twin it\nwould reverse into (type mapped back from its EQL domain), and the next\ncommand to run. With --table, produces the change that adds the twins:\nDrizzle schema lines for drizzle-kit generate, or a reviewed SQL\nmigration elsewhere. Twins are added nullable; nothing is applied.",
+          "examples": [
+            "decrypt plan",
+            "decrypt plan --table users",
+            "decrypt plan --table users --column email_encrypted --dry-run"
+          ],
+          "flags": [
+            {
+              "name": "--table",
+              "value": "<name>",
+              "description": "Generate for this table (omit for the overview)."
+            },
+            {
+              "name": "--column",
+              "value": "<name>",
+              "description": "One encrypted column on --table (default: every EQL v3 column on it)."
+            },
+            {
+              "name": "--plaintext-column",
+              "value": "<name>",
+              "description": "The plaintext twin. Default: the pairing the reverse migration in progress recorded, else the original name from .cipherstash/migrations.json, else the column name without its '_encrypted' suffix, else '<column>_plaintext'."
+            },
+            {
+              "name": "--migrations-dir",
+              "value": "<path>",
+              "description": "Directory to write the migration into (non-Drizzle projects)."
+            },
+            {
+              "name": "--dry-run",
+              "description": "Show what would happen without making changes."
+            }
+          ]
+        },
+        {
+          "name": "decrypt backfill",
+          "summary": "Resumably decrypt ciphertext into the plaintext column",
+          "long": "The reverse of `encrypt backfill`, on the same engine: chunked,\nresumable, idempotent, one bulkDecrypt (one ZeroKMS request) per chunk.\nValues that cannot be decrypted with these credentials, typically ones\nbound to an end-user lock context, are skipped, counted, left NULL and\nreported; `decrypt drop` refuses while any remain.\n\nIt refuses a plaintext column that a forward encryption started from\nand never dropped: finish or abandon that migration first. The first\nrun also refuses a plaintext column that already holds values: the\nbackfill only fills NULLs, so stale values would survive. Pass --force\nto overwrite them from the ciphertext, or --confirm-plaintext-current\nto keep them. A forced pass, once started, is owed: every later run is\nforced until one completes, and the waiver is refused while it is owed.\n`decrypt status` flags a column that owes one (forced-pass-owed).\nKeep writing both columns until the drop is applied.",
+          "examples": [
+            "decrypt backfill --table users --column email_encrypted",
+            "decrypt backfill --table users --column email_encrypted --plaintext-column email"
+          ],
+          "flags": [
+            {
+              "name": "--table",
+              "value": "<name>",
+              "description": "Target table."
+            },
+            {
+              "name": "--column",
+              "value": "<name>",
+              "description": "The encrypted (EQL v3) column to decrypt."
+            },
+            {
+              "name": "--plaintext-column",
+              "value": "<name>",
+              "description": "The plaintext twin. Default: the pairing the reverse migration in progress recorded, else the original name from .cipherstash/migrations.json, else the column name without its '_encrypted' suffix, else '<column>_plaintext'."
+            },
+            {
+              "name": "--pk-column",
+              "value": "<name>",
+              "description": "Primary-key column used to page through rows."
+            },
+            {
+              "name": "--chunk-size",
+              "value": "<n>",
+              "description": "Rows decrypted per batch — one ZeroKMS request each. A whole number from 1 to 32767.",
+              "default": "500"
+            },
+            {
+              "name": "--confirm-dual-writes-deployed",
+              "description": "Assert the app writes both the encrypted and plaintext columns (safety gate)."
+            },
+            {
+              "name": "--force",
+              "description": "Re-decrypt rows whose plaintext is already set and overwrite it. Safe only while dual-writes are live."
+            },
+            {
+              "name": "--confirm-plaintext-current",
+              "description": "Keep the values a plaintext column already holds, asserting they are current. Refused while a started forced pass is owed."
+            },
+            {
+              "name": "--continue-on-undecryptable",
+              "description": "Carry on when the first batch decrypts nothing, recording those rows as skipped."
+            }
+          ]
+        },
+        {
+          "name": "decrypt drop",
+          "summary": "Generate a migration to drop the encrypted column",
+          "long": "Runs from the `decrypted` phase. Verifies live coverage (no row with\nciphertext set and plaintext NULL), then writes a migration that\nre-checks coverage at apply time, drops the indexes built on the\ncolumn's EQL terms, and drops the column. Not applied for you.",
+          "examples": [
+            "decrypt drop --table users --column email_encrypted",
+            "decrypt drop --table users --column email_encrypted --uninstall-eql"
+          ],
+          "flags": [
+            {
+              "name": "--table",
+              "value": "<name>",
+              "description": "Target table."
+            },
+            {
+              "name": "--column",
+              "value": "<name>",
+              "description": "The encrypted (EQL v3) column to drop."
+            },
+            {
+              "name": "--plaintext-column",
+              "value": "<name>",
+              "description": "The plaintext twin. Default: the pairing the reverse migration in progress recorded, else the original name from .cipherstash/migrations.json, else the column name without its '_encrypted' suffix, else '<column>_plaintext'."
+            },
+            {
+              "name": "--migrations-dir",
+              "value": "<path>",
+              "description": "Directory to write the drop migration into (Drizzle projects: drizzle.config.ts `out` wins; this is the fallback)."
+            },
+            {
+              "name": "--uninstall-eql",
+              "description": "Also uninstall EQL v3 (its schemas and public.eql_v3_* domains) in the same migration — only when this is the last EQL v3 column in the database (re-checked at apply time)."
             }
           ]
         }
