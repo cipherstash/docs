@@ -88,6 +88,10 @@ Deno.serve(async (req) => {
   })
 
   const encrypted = await client.encrypt("alice@example.com", { column: patients.email, table: patients })
+  if (encrypted.failure) {
+    return Response.json({ error: encrypted.failure.type }, { status: 500, headers: responseHeaders })
+  }
+
   const decrypted = await client.decrypt(encrypted.data)
 
   return Response.json({ ok: decrypted.data === "alice@example.com" }, { headers: responseHeaders })
