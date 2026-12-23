@@ -11,6 +11,10 @@ verifiedAgainst:
 EQL v2 reference, for existing v2.2 deployments. New projects use [EQL v3](/reference/eql).
 </Callout>
 
+<Callout type="warn" title="SDK samples need @cipherstash/stack 0.x">
+The SDK samples on this page use the EQL v2 schema builders: `encryptedColumn` and its capability methods. They exist only in `@cipherstash/stack` 0.x, up to 0.19.0. Version 1.0.0 removed them. From 1.0.0 the SDK writes EQL v3 only, and can still decrypt stored EQL v2 payloads.
+</Callout>
+
 This page covers the three query families available for encrypted columns: equality, match (free-text), and range/order. Each section shows the SDK predicate, the raw SQL form, the underlying EQL index, and links to the corresponding index setup.
 
 For index creation (the `CREATE INDEX` statements your database needs), see [Setting up indexes](/reference/eql/v2/indexes).
@@ -39,6 +43,10 @@ const term = await client.encryptQuery("alice@example.com", {
   table: users,
   queryType: "equality",
 })
+
+if (term.failure) {
+  throw new Error(`Query encryption failed: ${term.failure.message}`)
+}
 
 const result = await pgClient.query(
   "SELECT * FROM users WHERE email = $1",
@@ -116,6 +124,10 @@ const term = await client.encryptQuery("alice", {
   queryType: "freeTextSearch",
 })
 
+if (term.failure) {
+  throw new Error(`Query encryption failed: ${term.failure.message}`)
+}
+
 const result = await pgClient.query(
   "SELECT * FROM users WHERE name LIKE $1",
   [term.data],
@@ -172,6 +184,10 @@ const term = await client.encryptQuery(21, {
   table: users,
   queryType: "orderAndRange",
 })
+
+if (term.failure) {
+  throw new Error(`Query encryption failed: ${term.failure.message}`)
+}
 
 const result = await pgClient.query(
   "SELECT * FROM users WHERE age > $1",
@@ -249,6 +265,10 @@ const term = await client.encryptQuery("$.user.role", {
   column: documents.metadata,
   table: documents,
 })
+
+if (term.failure) {
+  throw new Error(`Query encryption failed: ${term.failure.message}`)
+}
 
 const result = await pgClient.query(
   "SELECT * FROM documents WHERE eql_v2.ste_vec(metadata) @> $1",
